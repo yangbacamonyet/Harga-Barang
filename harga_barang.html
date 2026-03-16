@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <link rel="manifest" href="manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#2196F3">
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Katalog Pro</title>
+    
+    <link rel="stylesheet" href="https://www.w3schools.com/w3css/4/w3.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    
+    <style>
+        body {
+            /* Background dari Unsplash dengan filter gelap agar teks terbaca */
+            background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6)), 
+                        url('https://images.unsplash.com/photo-1557683316-973673baf926?auto=format&fit=crop&w=1000&q=80');
+            background-size: cover;
+            background-attachment: fixed;
+            min-height: 100vh;
+            color: white;
+            padding: 20px 10px;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        /* Batas Scroll (Poin 5) */
+        #itemList {
+            max-height: 450px;
+            overflow-y: auto;
+            margin-top: 20px;
+            padding: 5px;
+        }
+
+        /* Custom Scrollbar */
+        #itemList::-webkit-scrollbar { width: 5px; }
+        #itemList::-webkit-scrollbar-thumb { background: #fff; border-radius: 10px; }
+
+        .item-card {
+            background: white;
+            color: #333;
+            margin-bottom: 12px;
+            border-radius: 15px;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            transition: 0.3s;
+        }
+
+        .item-card:hover { transform: scale(1.02); }
+
+        .img-preview-box {
+            width: 80px;
+            height: 80px;
+            object-fit: cover;
+            border-right: 2px solid #eee;
+        }
+
+        .btn-camera {
+            background: #2196F3 !important;
+            border-radius: 10px;
+        }
+
+        #previewKamera {
+            width: 100%;
+            height: 150px;
+            object-fit: contain;
+            background: #000;
+            border-radius: 10px;
+            margin: 10px 0;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="w3-container animate__animated animate__zoomIn">
+    <div class="glass-card w3-card-4">
+        <h2 class="w3-center w3-wide"><b>MY INVENTORY</b></h2>
+        <p class="w3-center w3-small w3-opacity">Kelola barang dengan mudah & cepat</p>
+
+        <div class="w3-section">
+            <input class="w3-input w3-border-0 w3-round-large w3-margin-bottom" type="text" id="nama" placeholder="Nama Barang">
+            <input class="w3-input w3-border-0 w3-round-large w3-margin-bottom" type="number" id="harga" placeholder="Harga (Rp)">
+            
+            <button onclick="document.getElementById('fileKamera').click()" class="w3-button w3-block btn-camera w3-margin-bottom">
+                📸 Ambil Foto Kamera
+            </button>
+            <input type="file" id="fileKamera" accept="image/*" capture="environment" style="display:none" onchange="prosesFoto(event)">
+            
+            <img id="previewKamera" src="">
+
+            <button onclick="simpanBarang()" id="btnSimpan" class="w3-button w3-block w3-green w3-round-large w3-hover-light-green">
+                <b>TAMBAH BARANG</b>
+            </button>
+        </div>
+
+        <hr style="opacity: 0.3">
+
+        <input class="w3-input w3-border-0 w3-round-large w3-animate-input" style="width:70%" type="text" id="cari" placeholder="🔍 Cari barang..." onkeyup="cariBarang()">
+
+        <div id="itemList">
+            </div>
+    </div>
+</div>
+
+<script>
+    let database = JSON.parse(localStorage.getItem('stok_barang')) || [];
+    let fotoData = "";
+    let editIndex = null;
+
+    // 1. Fungsi Proses Foto Kamera
+    function prosesFoto(event) {
+        const reader = new FileReader();
+        reader.onload = function() {
+            fotoData = reader.result;
+            const prev = document.getElementById('previewKamera');
+            prev.src = fotoData;
+            prev.style.display = "block";
+        }
+        reader.readAsDataURL(event.target.files[0]);
+    }
+
+    // 2. Tampilkan Data (Poin 2, 5)
+    function tampilkanData(filter = database) {
+        const list = document.getElementById('itemList');
+        list.innerHTML = "";
+
+        filter.forEach((item, index) => {
+            list.innerHTML += `
+                <div class="item-card w3-animate-right">
+                    <img src="${item.foto}" class="img-preview-box">
+                    <div class="w3-container w3-padding-small" style="flex:1">
+                        <h4 style="margin:0"><b>${item.nama}</b></h4>
+                        <p style="margin:0; color:#4CAF50">Rp ${Number(item.harga).toLocaleString()}</p>
+                    </div>
+                    <div class="w3-padding">
+                        <button onclick="mulaiEdit(${index})" class="w3-button w3-tiny w3-yellow w3-round">Edit</button>
+                        <button onclick="hapusBarang(${index})" class="w3-button w3-tiny w3-red w3-round">Hapus</button>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    // 3. Simpan Barang (Poin 1, 6)
+    function simpanBarang() {
+        const nama = document.getElementById('nama').value;
+        const harga = document.getElementById('harga').value;
+
+        if(!nama || !harga || !fotoData) return alert("Mohon lengkapi data & foto!");
+
+        const dataBaru = { nama, harga, foto: fotoData };
+
+        if(editIndex !== null) {
+            database[editIndex] = dataBaru;
+            editIndex = null;
+            document.getElementById('btnSimpan').innerText = "TAMBAH BARANG";
+        } else {
+            database.push(dataBaru);
+        }
+
+        localStorage.setItem('stok_barang', JSON.stringify(database));
+        resetForm();
+        tampilkanData();
+    }
+
+    // 4. Cari Barang (Poin 3)
+    function cariBarang() {
+        const keyword = document.getElementById('cari').value.toLowerCase();
+        const hasil = database.filter(i => i.nama.toLowerCase().includes(keyword));
+        tampilkanData(hasil);
+    }
+
+    // 5. Hapus & Edit (Poin 4)
+    function hapusBarang(index) {
+        if(confirm("Hapus barang ini?")) {
+            database.splice(index, 1);
+            localStorage.setItem('stok_barang', JSON.stringify(database));
+            tampilkanData();
+        }
+    }
+
+    function mulaiEdit(index) {
+        const item = database[index];
+        document.getElementById('nama').value = item.nama;
+        document.getElementById('harga').value = item.harga;
+        document.getElementById('previewKamera').src = item.foto;
+        document.getElementById('previewKamera').style.display = "block";
+        fotoData = item.foto;
+        editIndex = index;
+        document.getElementById('btnSimpan').innerText = "UPDATE BARANG";
+        window.scrollTo(0,0);
+    }
+
+    function resetForm() {
+        document.getElementById('nama').value = "";
+        document.getElementById('harga').value = "";
+        document.getElementById('previewKamera').style.display = "none";
+        fotoData = "";
+    }
+
+    // Load data awal
+    tampilkanData();
+</script>
+
+</body>
+</html>
